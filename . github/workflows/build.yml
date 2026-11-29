@@ -1,0 +1,48 @@
+name: Build Debug APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Organize project files
+        run: |
+          mkdir -p app/src/main/java/com/omertv/app
+          mkdir -p app/src/main/res/values
+
+          [ -f kok_build.gradle.kts ] && mv kok_build.gradle.kts build.gradle.kts || true
+          [ -f app_build.gradle.kts ] && mv app_build.gradle.kts app/build.gradle.kts || true
+          [ -f AndroidManifest.xml ] && mv AndroidManifest.xml app/src/main/AndroidManifest.xml || true
+          [ -f themes.xml ] && mv themes.xml app/src/main/res/values/themes.xml || true
+
+          for f in MainActivity.kt OmerTvScreen.kt PlayerEngine.kt PlaylistManager.kt Theme.kt; do
+            [ -f "$f" ] && mv "$f" "app/src/main/java/com/omertv/app/$f" || true
+          done
+
+          if [ ! -f gradlew ]; then
+            gradle wrapper --gradle-version 8.7
+          fi
+          chmod +x gradlew
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: omer-tv-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
